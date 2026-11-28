@@ -273,6 +273,7 @@ export default function App() {
               ? '⟳ Loading lessons…'
               : 'Progress is saved on this device.'}
         </span>
+        <span>© {new Date().getFullYear()} RIJO MATHEW THARAKAN</span>
         <span>Small steps, große Fortschritte.</span>
       </footer>
 
