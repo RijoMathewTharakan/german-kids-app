@@ -72,7 +72,7 @@ export const initialCurriculum = {
         icon: "🔢",
         xp: 50,
         vocabulary: [
-          { german: "eins", english: "one", gender: "none", example: "Ich habe eins Buch.", exampleEnglish: "I have one book." },
+          { german: "eins", english: "one", gender: "none", example: "Ich habe ein Buch.", exampleEnglish: "I have one book." },
           { german: "zwei", english: "two", gender: "none", example: "Zwei Katzen spielen.", exampleEnglish: "Two cats are playing." },
           { german: "drei", english: "three", gender: "none", example: "Drei Kinder lachen.", exampleEnglish: "Three kids are laughing." },
           { german: "vier", english: "four", gender: "none", example: "Vier Stühle im Klassenzimmer.", exampleEnglish: "Four chairs in the classroom." },
@@ -196,10 +196,147 @@ export const initialCurriculum = {
           {
             id: "g4-l4-q3",
             type: "sentence-builder",
-            question: "Arrange to say: 'Where is my scissors?'",
+            question: "Arrange to say: 'Where are my scissors?'",
             options: ["Wo", "ist", "meine", "Schere?"],
             correctAnswer: "Wo ist meine Schere?",
             hint: "Start with question word 'Wo' followed by the verb."
+          }
+        ]
+      },
+      {
+        id: "g4-l5",
+        title: "Begrüßungen & Verabschiedungen - Greetings & Farewells",
+        description: "Let's learn how to greet and say goodbye in German!",
+        objective: "I can greet someone and say goodbye in German.",
+        objectives: ["I can greet someone and say goodbye in German."],
+        cefr: "A1",
+        grade_band: "4-5",
+        icon: "👋",
+        xp: 60,
+        vocabulary: [
+          { german: "Hallo!", english: "Hello!", gender: "none", example: "Hallo, Anna!", exampleEnglish: "Hello, Anna!" },
+          { german: "Hi!", english: "Hi!", gender: "none", example: "Hi, Tom!", exampleEnglish: "Hi, Tom!" },
+          { german: "Hey!", english: "Hey!", gender: "none", example: "Hey, Max!", exampleEnglish: "Hey, Max!" },
+          { german: "Guten Morgen!", english: "Good morning!", gender: "none", example: "Guten Morgen, Frau Müller!", exampleEnglish: "Good morning, Mrs. Müller!" },
+          { german: "Guten Tag!", english: "Good day! / Hello!", gender: "none", example: "Guten Tag, Herr Weber!", exampleEnglish: "Good day, Mr. Weber!" },
+          { german: "Guten Abend!", english: "Good evening!", gender: "none", example: "Guten Abend, Oma!", exampleEnglish: "Good evening, Grandma!" },
+          { german: "Willkommen!", english: "Welcome!", gender: "none", example: "Willkommen in unserer Schule!", exampleEnglish: "Welcome to our school!" },
+          { german: "Herzlich willkommen!", english: "Warm welcome!", gender: "none", example: "Herzlich willkommen!", exampleEnglish: "A warm welcome!" },
+          { german: "Tschüss!", english: "Bye!", gender: "none", example: "Tschüss, bis morgen!", exampleEnglish: "Bye, see you tomorrow!" },
+          { german: "Ciao!", english: "Bye!", gender: "none", example: "Ciao, Lisa!", exampleEnglish: "Bye, Lisa!" },
+          { german: "Bis bald!", english: "See you soon!", gender: "none", example: "Bis bald!", exampleEnglish: "See you soon!" },
+          { german: "Bis später!", english: "See you later!", gender: "none", example: "Bis später!", exampleEnglish: "See you later!" },
+          { german: "Bis dann!", english: "See you then!", gender: "none", example: "Bis dann!", exampleEnglish: "See you then!" },
+          { german: "Bis morgen!", english: "See you tomorrow!", gender: "none", example: "Bis morgen!", exampleEnglish: "See you tomorrow!" },
+          { german: "Auf Wiedersehen!", english: "Goodbye!", gender: "none", example: "Auf Wiedersehen, Herr Lehrer!", exampleEnglish: "Goodbye, teacher!" },
+          { german: "Gute Nacht!", english: "Good night!", gender: "none", example: "Gute Nacht, Mama!", exampleEnglish: "Good night, Mom!" },
+          { german: "Schlaf gut!", english: "Sleep well!", gender: "none", example: "Schlaf gut!", exampleEnglish: "Sleep well!" },
+          { german: "Schön dich zu sehen!", english: "Nice to see you!", gender: "none", example: "Schön dich zu sehen!", exampleEnglish: "Nice to see you!" },
+          { german: "Freut mich!", english: "Nice to meet you!", gender: "none", example: "Freut mich!", exampleEnglish: "Nice to meet you!" },
+          { german: "Bis gleich!", english: "See you in a moment!", gender: "none", example: "Bis gleich!", exampleEnglish: "See you soon!" }
+        ],
+        phrases: [
+          { german: "Hallo!", english: "Hello!" },
+          { german: "Guten Morgen!", english: "Good morning!" },
+          { german: "Guten Tag!", english: "Good day!" },
+          { german: "Guten Abend!", english: "Good evening!" },
+          { german: "Willkommen!", english: "Welcome!" },
+          { german: "Wie heißt du?", english: "What is your name?" },
+          { german: "Ich heiße Anna.", english: "My name is Anna." },
+          { german: "Wie geht es dir?", english: "How are you?" },
+          { german: "Mir geht es gut.", english: "I am fine." },
+          { german: "Danke.", english: "Thank you." },
+          { german: "Bitte.", english: "You're welcome." },
+          { german: "Tschüss!", english: "Bye!" },
+          { german: "Bis morgen!", english: "See you tomorrow!" },
+          { german: "Bis bald!", english: "See you soon!" },
+          { german: "Gute Nacht!", english: "Good night!" },
+          { german: "Schlaf gut!", english: "Sleep well!" },
+          { german: "Auf Wiedersehen!", english: "Goodbye!" },
+          { german: "Schön dich zu sehen!", english: "Nice to see you!" },
+          { german: "Freut mich!", english: "Nice to meet you!" },
+          { german: "Bis später!", english: "See you later!" }
+        ],
+        quiz: [
+          {
+            id: "g4-l5-q1",
+            type: "multiple-choice",
+            question: "What is \"Hello!\" in German?",
+            options: ["Hallo!", "Tschüss!", "Danke!", "Bitte!"],
+            correctAnswer: "Hallo!",
+            hint: "It starts with H."
+          },
+          {
+            id: "g4-l5-q2",
+            type: "multiple-choice",
+            question: "How do you say \"Good morning!\" in German?",
+            options: ["Guten Morgen!", "Guten Abend!", "Hallo!", "Bis bald!"],
+            correctAnswer: "Guten Morgen!",
+            hint: "You say this in the morning."
+          },
+          {
+            id: "g4-l5-q3",
+            type: "multiple-choice",
+            question: "How do you say \"Good evening!\"?",
+            options: ["Guten Abend!", "Guten Morgen!", "Hallo!", "Tschüss!"],
+            correctAnswer: "Guten Abend!",
+            hint: "You use it in the evening."
+          },
+          {
+            id: "g4-l5-q4",
+            type: "multiple-choice",
+            question: "Which word means \"Bye!\"?",
+            options: ["Tschüss!", "Hallo!", "Bitte!", "Danke!"],
+            correctAnswer: "Tschüss!",
+            hint: "You say it when leaving."
+          },
+          {
+            id: "g4-l5-q5",
+            type: "multiple-choice",
+            question: "How do you say \"See you tomorrow!\"?",
+            options: ["Bis morgen!", "Bis bald!", "Hallo!", "Danke!"],
+            correctAnswer: "Bis morgen!",
+            hint: "Tomorrow = morgen."
+          },
+          {
+            id: "g4-l5-q6",
+            type: "multiple-choice",
+            question: "What is \"Welcome!\" in German?",
+            options: ["Willkommen!", "Hallo!", "Tschüss!", "Bitte!"],
+            correctAnswer: "Willkommen!",
+            hint: "You say it to a guest."
+          },
+          {
+            id: "g4-l5-q7",
+            type: "multiple-choice",
+            question: "How do you say \"Good night!\"?",
+            options: ["Gute Nacht!", "Guten Tag!", "Hallo!", "Bis morgen!"],
+            correctAnswer: "Gute Nacht!",
+            hint: "You say it before sleeping."
+          },
+          {
+            id: "g4-l5-q8",
+            type: "multiple-choice",
+            question: "How do you ask \"How are you?\" to a friend?",
+            options: ["Wie geht es dir?", "Guten Morgen!", "Hallo!", "Danke!"],
+            correctAnswer: "Wie geht es dir?",
+            hint: "It begins with \"Wie\"."
+          },
+          {
+            id: "g4-l5-q9",
+            type: "multiple-choice",
+            question: "What does \"Danke\" mean?",
+            options: ["Thank you", "Bye", "Hello", "Good night"],
+            correctAnswer: "Thank you",
+            hint: "You say it after receiving help."
+          },
+          {
+            id: "g4-l5-q10",
+            type: "multiple-choice",
+            question: "What does \"Bitte\" mean?",
+            options: ["You're welcome", "Hello", "Bye", "Good evening"],
+            correctAnswer: "You're welcome",
+            hint: "You say it after someone thanks you."
           }
         ]
       }

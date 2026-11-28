@@ -1,685 +1,276 @@
-import React, { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { validateLessonForPublishing } from '../learning/contentValidation';
 
-// Pre-computed high-quality AI responses for topic triggers
-const AI_CATALOG = {
-  animals: {
-    title: "Die Tiere (Animals)",
-    icon: "🦁",
-    description: "Learn names of common domestic and wild animals in German.",
+const STARTER_LIBRARY = [
+  {
+    id: 'starter-animals',
+    title: 'Tiere — Friendly animals',
+    icon: '🐾',
+    description: 'Name six familiar animals and say a few simple things about them.',
+    objective: 'I can name six animals in German.',
     vocabulary: [
-      { german: "Hund", english: "dog", gender: "der", example: "Der Hund bellt laut.", exampleEnglish: "The dog barks loudly." },
-      { german: "Katze", english: "cat", gender: "die", example: "Die Katze schläft auf dem Sofa.", exampleEnglish: "The cat sleeps on the sofa." },
-      { german: "Vogel", english: "bird", gender: "der", example: "Der Vogel singt im Baum.", exampleEnglish: "The bird sings in the tree." },
-      { german: "Pferd", english: "horse", gender: "das", example: "Das Pferd läuft sehr schnell.", exampleEnglish: "The horse runs very fast." },
-      { german: "Maus", english: "mouse", gender: "die", example: "Die Maus isst Käse.", exampleEnglish: "The mouse eats cheese." }
+      { id: 'animal-hund', lemma: 'Hund', german: 'Hund', english: 'dog', pos: 'noun', article: 'der', gender: 'der', plural: 'Hunde', example: 'Der Hund ist lieb.', exampleEnglish: 'The dog is kind.' },
+      { id: 'animal-katze', lemma: 'Katze', german: 'Katze', english: 'cat', pos: 'noun', article: 'die', gender: 'die', plural: 'Katzen', example: 'Die Katze ist klein.', exampleEnglish: 'The cat is small.' },
+      { id: 'animal-pferd', lemma: 'Pferd', german: 'Pferd', english: 'horse', pos: 'noun', article: 'das', gender: 'das', plural: 'Pferde', example: 'Das Pferd ist schnell.', exampleEnglish: 'The horse is fast.' },
+      { id: 'animal-vogel', lemma: 'Vogel', german: 'Vogel', english: 'bird', pos: 'noun', article: 'der', gender: 'der', plural: 'Vögel', example: 'Der Vogel ist bunt.', exampleEnglish: 'The bird is colourful.' },
+      { id: 'animal-kuh', lemma: 'Kuh', german: 'Kuh', english: 'cow', pos: 'noun', article: 'die', gender: 'die', plural: 'Kühe', example: 'Die Kuh ist groß.', exampleEnglish: 'The cow is big.' },
+      { id: 'animal-schaf', lemma: 'Schaf', german: 'Schaf', english: 'sheep', pos: 'noun', article: 'das', gender: 'das', plural: 'Schafe', example: 'Das Schaf ist weiß.', exampleEnglish: 'The sheep is white.' }
     ],
     phrases: [
-      { german: "Ich habe ein Haustier.", english: "I have a pet." },
-      { german: "Das ist ein Löwe.", english: "That is a lion." },
-      { german: "Wie heißt dein Hund?", english: "What is your dog's name?" }
+      { german: 'Das ist ein Hund.', english: 'That is a dog.' },
+      { german: 'Die Katze ist klein.', english: 'The cat is small.' },
+      { german: 'Ich mag Tiere.', english: 'I like animals.' }
     ],
     quiz: [
-      {
-        id: "ai-anim-q1",
-        type: "multiple-choice",
-        question: "What is the correct German article for 'Katze' (cat)?",
-        options: ["der", "die", "das"],
-        correctAnswer: "die",
-        hint: "Cats are grammatically feminine in German."
-      },
-      {
-        id: "ai-anim-q2",
-        type: "multiple-choice",
-        question: "What does 'das Pferd' translate to?",
-        options: ["The horse", "The dog", "The bird", "The cow"],
-        correctAnswer: "The horse",
-        hint: "It runs fast and you can ride it."
-      },
-      {
-        id: "ai-anim-q3",
-        type: "sentence-builder",
-        question: "Arrange to say: 'I have a pet.'",
-        options: ["Ich", "habe", "ein", "Haustier."],
-        correctAnswer: "Ich habe ein Haustier.",
-        hint: "Subject + verb 'habe' + neutral accusative article 'ein'."
-      }
+      { id: 'animal-q1', type: 'multiple-choice', question: 'What is “der Hund” in English?', options: ['dog', 'cat', 'horse', 'bird'], correctAnswer: 'dog', hint: 'It is a friendly animal that can bark.', vocabIds: ['animal-hund'] },
+      { id: 'animal-q2', type: 'multiple-choice', question: 'Which article goes with “Katze”?', options: ['der', 'die', 'das'], correctAnswer: 'die', hint: 'Say the article and noun together: die Katze.', vocabIds: ['animal-katze'] }
     ]
   },
-  shopping: {
-    title: "Im Supermarkt (Shopping)",
-    icon: "🛒",
-    description: "Vocabulary and phrases needed to buy groceries and ask for prices.",
+  {
+    id: 'starter-school',
+    title: 'In der Schule — School things',
+    icon: '🎒',
+    description: 'Learn the names and articles of everyday things in a school bag.',
+    objective: 'I can name school things with their articles.',
     vocabulary: [
-      { german: "Supermarkt", english: "supermarket", gender: "der", example: "Der Supermarkt ist groß.", exampleEnglish: "The supermarket is big." },
-      { german: "Geld", english: "money", gender: "das", example: "Ich habe kein Geld.", exampleEnglish: "I have no money." },
-      { german: "Preis", english: "price", gender: "der", example: "Der Preis ist gut.", exampleEnglish: "The price is good." },
-      { german: "kaufen", english: "to buy", gender: "none", example: "Ich kaufe einen Apfel.", exampleEnglish: "I buy an apple." },
-      { german: "teuer", english: "expensive", gender: "none", example: "Die Jacke ist teuer.", exampleEnglish: "The jacket is expensive." }
+      { id: 'school-buch', lemma: 'Buch', german: 'Buch', english: 'book', pos: 'noun', article: 'das', gender: 'das', plural: 'Bücher', example: 'Das Buch ist neu.', exampleEnglish: 'The book is new.' },
+      { id: 'school-stift', lemma: 'Stift', german: 'Stift', english: 'pen', pos: 'noun', article: 'der', gender: 'der', plural: 'Stifte', example: 'Der Stift ist blau.', exampleEnglish: 'The pen is blue.' },
+      { id: 'school-schere', lemma: 'Schere', german: 'Schere', english: 'scissors', pos: 'noun', article: 'die', gender: 'die', plural: 'Scheren', example: 'Die Schere ist hier.', exampleEnglish: 'The scissors are here.' },
+      { id: 'school-tisch', lemma: 'Tisch', german: 'Tisch', english: 'table', pos: 'noun', article: 'der', gender: 'der', plural: 'Tische', example: 'Der Tisch ist groß.', exampleEnglish: 'The table is big.' },
+      { id: 'school-heft', lemma: 'Heft', german: 'Heft', english: 'notebook', pos: 'noun', article: 'das', gender: 'das', plural: 'Hefte', example: 'Das Heft ist grün.', exampleEnglish: 'The notebook is green.' },
+      { id: 'school-tasche', lemma: 'Tasche', german: 'Tasche', english: 'bag', pos: 'noun', article: 'die', gender: 'die', plural: 'Taschen', example: 'Die Tasche ist rot.', exampleEnglish: 'The bag is red.' }
     ],
     phrases: [
-      { german: "Wie viel kostet das?", english: "How much does that cost?" },
-      { german: "Ich möchte zahlen, bitte.", english: "I would like to pay, please." },
-      { german: "Haben Sie Milch?", english: "Do you have milk?" }
+      { german: 'Das ist mein Buch.', english: 'That is my book.' },
+      { german: 'Wo ist mein Stift?', english: 'Where is my pen?' },
+      { german: 'Ich habe ein Heft.', english: 'I have a notebook.' }
     ],
     quiz: [
-      {
-        id: "ai-shop-q1",
-        type: "multiple-choice",
-        question: "What does the verb 'kaufen' mean?",
-        options: ["To sell", "To pay", "To buy", "To search"],
-        correctAnswer: "To buy",
-        hint: "Opposite of selling."
-      },
-      {
-        id: "ai-shop-q2",
-        type: "multiple-choice",
-        question: "How do you ask 'How much does that cost?' in German?",
-        options: ["Wie geht es dir?", "Wie viel kostet das?", "Wo ist der Supermarkt?", "Wie heißt du?"],
-        correctAnswer: "Wie viel kostet das?",
-        hint: "Uses the verb 'kosten'."
-      }
-    ]
-  },
-  breakfast: {
-    title: "Das Frühstück (Breakfast)",
-    icon: "🍳",
-    description: "Learn common morning breakfast foods and drinks in German.",
-    vocabulary: [
-      { german: "Kaffee", english: "coffee", gender: "der", example: "Ich trinke Kaffee.", exampleEnglish: "I drink coffee." },
-      { german: "Tee", english: "tea", gender: "der", example: "Der Tee ist heiß.", exampleEnglish: "The tea is hot." },
-      { german: "Ei", english: "egg", gender: "das", example: "Ein weiches Ei.", exampleEnglish: "A soft egg." },
-      { german: "Marmelade", english: "jam / marmalade", gender: "die", example: "Süße Marmelade.", exampleEnglish: "Sweet jam." },
-      { german: "Brötchen", english: "bread roll", gender: "das", example: "Ich esse ein Brötchen.", exampleEnglish: "I eat a bread roll." }
-    ],
-    phrases: [
-      { german: "Was isst du zum Frühstück?", english: "What do you eat for breakfast?" },
-      { german: "Ich trinke Milch mit Kakao.", english: "I drink milk with cocoa." },
-      { german: "Guten Morgen! Guten Appetit!", english: "Good morning! Enjoy your meal!" }
-    ],
-    quiz: [
-      {
-        id: "ai-bf-q1",
-        type: "multiple-choice",
-        question: "What is 'Brötchen' in English?",
-        options: ["Big bread", "Butter", "Bread roll", "Toast"],
-        correctAnswer: "Bread roll",
-        hint: "The ending '-chen' means it is small."
-      },
-      {
-        id: "ai-bf-q2",
-        type: "multiple-choice",
-        question: "What is the article of 'Marmelade'?",
-        options: ["der", "die", "das"],
-        correctAnswer: "die",
-        hint: "Feminine gender."
-      }
-    ]
-  },
-  music: {
-    title: "Die Musik (Music)",
-    icon: "🎵",
-    description: "Express your musical talents and name instruments in German.",
-    vocabulary: [
-      { german: "Gitarre", english: "guitar", gender: "die", example: "Ich spiele Gitarre.", exampleEnglish: "I play guitar." },
-      { german: "Klavier", english: "piano", gender: "das", example: "Das Klavier klingt schön.", exampleEnglish: "The piano sounds beautiful." },
-      { german: "Lied", english: "song", gender: "das", example: "Ich singe ein Lied.", exampleEnglish: "I sing a song." },
-      { german: "hören", english: "to hear / listen", gender: "none", example: "Ich höre gern Musik.", exampleEnglish: "I like listening to music." }
-    ],
-    phrases: [
-      { german: "Spielst du ein Instrument?", english: "Do you play an instrument?" },
-      { german: "Meine Lieblingsband ist toll.", english: "My favorite band is great." }
-    ],
-    quiz: [
-      {
-        id: "ai-mus-q1",
-        type: "multiple-choice",
-        question: "What is 'piano' in German?",
-        options: ["die Gitarre", "das Klavier", "das Lied", "die Geige"],
-        correctAnswer: "das Klavier",
-        hint: "Starts with K."
-      }
+      { id: 'school-q1', type: 'multiple-choice', question: 'What does “das Buch” mean?', options: ['book', 'bag', 'pen', 'notebook'], correctAnswer: 'book', hint: 'You can read a story in it.', vocabIds: ['school-buch'] },
+      { id: 'school-q2', type: 'multiple-choice', question: 'Which article goes with “Stift”?', options: ['der', 'die', 'das'], correctAnswer: 'der', hint: 'Say the article and noun together: der Stift.', vocabIds: ['school-stift'] }
     ]
   }
-};
+];
 
-export default function AdminDashboard({ curriculum, onAddLesson, onDeleteLesson }) {
-  const [selectedGradeId, setSelectedGradeId] = useState("grade-4");
-  
-  // Manual form states
-  const [lessonTitle, setLessonTitle] = useState("");
-  const [lessonIcon, setLessonIcon] = useState("📚");
-  const [lessonDesc, setLessonDesc] = useState("");
-  
-  // Vocabs builder substate
-  const [vocabGerman, setVocabGerman] = useState("");
-  const [vocabEnglish, setVocabEnglish] = useState("");
-  const [vocabGender, setVocabGender] = useState("none");
-  const [vocabExample, setVocabExample] = useState("");
-  const [vocabExampleEn, setVocabExampleEn] = useState("");
-  const [currentVocabList, setCurrentVocabList] = useState([]);
+const makeStarterCopy = (starter) => ({
+  ...starter,
+  id: 'lesson-' + Date.now(),
+  vocabulary: starter.vocabulary.map((word) => ({
+    ...word,
+    id: starter.id + '-' + word.id,
+    translations: { en: word.english },
+    examples: word.example ? [{ de: word.example, en: word.exampleEnglish }] : []
+  })),
+  phrases: starter.phrases.map((phrase) => ({ ...phrase })),
+  quiz: starter.quiz.map((question) => ({ ...question, id: starter.id + '-' + question.id, vocabIds: question.vocabIds.map((id) => starter.id + '-' + id) })),
+  xp: 50,
+  cefr: 'A1',
+  objectives: [starter.objective]
+});
 
-  // Phrases substate
-  const [phraseGerman, setPhraseGerman] = useState("");
-  const [phraseEnglish, setPhraseEnglish] = useState("");
-  const [currentPhrasesList, setCurrentPhrasesList] = useState([]);
+export default function AdminDashboard({ curriculum, onAddLesson, onDeleteLesson, onBack }) {
+  const gradeOptions = useMemo(() => Object.values(curriculum), [curriculum]);
+  const [selectedGradeId, setSelectedGradeId] = useState(gradeOptions[0]?.id || 'grade-4');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [objective, setObjective] = useState('');
+  const [icon, setIcon] = useState('📘');
+  const [wordType, setWordType] = useState('noun');
+  const [german, setGerman] = useState('');
+  const [english, setEnglish] = useState('');
+  const [article, setArticle] = useState('');
+  const [plural, setPlural] = useState('');
+  const [example, setExample] = useState('');
+  const [exampleEnglish, setExampleEnglish] = useState('');
+  const [vocabulary, setVocabulary] = useState([]);
+  const [phraseGerman, setPhraseGerman] = useState('');
+  const [phraseEnglish, setPhraseEnglish] = useState('');
+  const [phrases, setPhrases] = useState([]);
+  const [questionText, setQuestionText] = useState('');
+  const [questionAnswer, setQuestionAnswer] = useState('');
+  const [questionVocabularyId, setQuestionVocabularyId] = useState('');
+  const [questionOptions, setQuestionOptions] = useState('');
+  const [questionHint, setQuestionHint] = useState('');
+  const [questions, setQuestions] = useState([]);
+  const [formMessage, setFormMessage] = useState('');
+  const [starterPreview, setStarterPreview] = useState(null);
 
-  // Quizzes substate
-  const [quizQuestion, setQuizQuestion] = useState("");
-  const [quizType, setQuizType] = useState("multiple-choice");
-  const [quizOptionsStr, setQuizOptionsStr] = useState("");
-  const [quizCorrectAnswer, setQuizCorrectAnswer] = useState("");
-  const [quizHint, setQuizHint] = useState("");
-  const [currentQuizList, setCurrentQuizList] = useState([]);
+  const selectedGrade = curriculum[selectedGradeId] || gradeOptions[0];
+  const canAddWord = vocabulary.length < 8;
 
-  // AI Assistant states
-  const [aiPrompt, setAiPrompt] = useState("");
-  const [chatHistory, setChatHistory] = useState([
-    { sender: 'ai', text: "Hallo! I am your AI Teaching Assistant. Enter a topic (e.g. 'animals', 'shopping', 'breakfast', 'music') and I will generate a complete interactive German lesson for your classroom board!" }
-  ]);
-  const [generatedLesson, setGeneratedLesson] = useState(null);
-
-  // Manual List Addition handlers
-  const handleAddVocab = () => {
-    if (!vocabGerman || !vocabEnglish) return;
-    setCurrentVocabList([...currentVocabList, {
-      german: vocabGerman,
-      english: vocabEnglish,
-      gender: vocabGender,
-      example: vocabExample,
-      exampleEnglish: vocabExampleEn
-    }]);
-    setVocabGerman("");
-    setVocabEnglish("");
-    setVocabGender("none");
-    setVocabExample("");
-    setVocabExampleEn("");
+  const addVocabulary = () => {
+    const cleanGerman = german.trim();
+    const cleanEnglish = english.trim();
+    if (!cleanGerman || !cleanEnglish) return setFormMessage('Add a German word and its meaning first.');
+    if (wordType === 'noun' && (!article || !plural.trim())) return setFormMessage('German nouns need an article and plural form.');
+    if (!canAddWord) return setFormMessage('Keep each new lesson to 6–8 new words. You can begin another lesson for more.');
+    const entry = {
+      id: 'v-' + Date.now() + '-' + vocabulary.length,
+      lemma: cleanGerman,
+      german: cleanGerman,
+      english: cleanEnglish,
+      pos: wordType,
+      gender: wordType === 'noun' ? article : 'none',
+      article: wordType === 'noun' ? article : null,
+      plural: wordType === 'noun' ? plural.trim() : null,
+      cefr: 'A1',
+      grade_band: selectedGradeId === 'grade-4' || selectedGradeId === 'grade-5' ? '4-5' : '6-8',
+      translations: { en: cleanEnglish },
+      topic: title.trim(),
+      example: example.trim(),
+      exampleEnglish: exampleEnglish.trim(),
+      examples: example.trim() ? [{ de: example.trim(), en: exampleEnglish.trim() }] : []
+    };
+    setVocabulary((items) => [...items, entry]);
+    setGerman(''); setEnglish(''); setArticle(''); setPlural(''); setExample(''); setExampleEnglish('');
+    setFormMessage('Word added.');
   };
 
-  const handleAddPhrase = () => {
-    if (!phraseGerman || !phraseEnglish) return;
-    setCurrentPhrasesList([...currentPhrasesList, {
-      german: phraseGerman,
-      english: phraseEnglish
-    }]);
-    setPhraseGerman("");
-    setPhraseEnglish("");
+  const addPhrase = () => {
+    if (!phraseGerman.trim() || !phraseEnglish.trim()) return setFormMessage('Add both sides of the phrase.');
+    setPhrases((items) => [...items, { german: phraseGerman.trim(), english: phraseEnglish.trim() }]);
+    setPhraseGerman(''); setPhraseEnglish(''); setFormMessage('Phrase added.');
   };
 
-  const handleAddQuiz = () => {
-    if (!quizQuestion || !quizCorrectAnswer) return;
-    const optionsArray = quizOptionsStr ? quizOptionsStr.split(',').map(o => o.trim()) : [];
-    setCurrentQuizList([...currentQuizList, {
-      id: `man-q-${Date.now()}-${currentQuizList.length}`,
-      type: quizType,
-      question: quizQuestion,
-      options: optionsArray.length > 0 ? optionsArray : [quizCorrectAnswer],
-      correctAnswer: quizCorrectAnswer,
-      hint: quizHint
+  const addQuestion = () => {
+    if (!questionText.trim() || !questionAnswer.trim()) return setFormMessage('Add a question and its correct answer.');
+    const options = questionOptions.split(',').map((option) => option.trim()).filter(Boolean);
+    if (options.length && !options.includes(questionAnswer.trim())) return setFormMessage('Include the correct answer in the answer choices.');
+    if (!questionVocabularyId) return setFormMessage('Link each quiz question to one vocabulary item.');
+    setQuestions((items) => [...items, {
+      id: 'q-' + Date.now() + '-' + items.length,
+      type: options.length ? 'multiple-choice' : 'type-translation',
+      question: questionText.trim(),
+      options: options.length ? options : undefined,
+      correctAnswer: questionAnswer.trim(),
+      hint: questionHint.trim(),
+      vocabIds: [questionVocabularyId]
     }]);
-    setQuizQuestion("");
-    setQuizOptionsStr("");
-    setQuizCorrectAnswer("");
-    setQuizHint("");
+    setQuestionText(''); setQuestionAnswer(''); setQuestionOptions(''); setQuestionHint(''); setQuestionVocabularyId(''); setFormMessage('Question added.');
   };
 
-  const handleSaveLesson = (e) => {
-    e.preventDefault();
-    if (!lessonTitle || currentVocabList.length === 0) {
-      alert("Please provide a lesson title and at least one vocabulary item.");
-      return;
-    }
-
+  const saveLesson = (event) => {
+    event.preventDefault();
+    if (!title.trim() || !objective.trim()) return setFormMessage('Add a title and a clear “I can…” learning goal.');
+    if (vocabulary.length < 3) return setFormMessage('Add at least 3 words to make a short lesson.');
     const newLesson = {
-      id: `man-l-${Date.now()}`,
-      title: lessonTitle,
-      icon: lessonIcon,
-      description: lessonDesc || `Interactive lesson on ${lessonTitle}`,
+      id: 'teacher-' + Date.now(),
+      title: title.trim(),
+      icon: icon || '📘',
+      description: description.trim() || 'A short German practice lesson.',
+      objective: objective.trim(),
+      objectives: [objective.trim()],
+      vocabulary,
+      phrases,
+      quiz: questions,
       xp: 50,
-      vocabulary: currentVocabList,
-      phrases: currentPhrasesList,
-      quiz: currentQuizList.length > 0 ? currentQuizList : [
-        {
-          id: `fallback-q-${Date.now()}`,
-          type: "multiple-choice",
-          question: `What is the meaning of "${currentVocabList[0].german}"?`,
-          options: [currentVocabList[0].english, "Book", "Hello", "Window"],
-          correctAnswer: currentVocabList[0].english,
-          hint: "Think back to the vocabulary cards."
-        }
-      ]
+      cefr: 'A1',
+      grade_band: selectedGradeId === 'grade-4' || selectedGradeId === 'grade-5' ? '4-5' : '6-8'
     };
-
+    const issues = validateLessonForPublishing(newLesson);
+    if (issues.length) return setFormMessage(issues[0]);
     onAddLesson(selectedGradeId, newLesson);
-    
-    // Reset Form
-    setLessonTitle("");
-    setLessonIcon("📚");
-    setLessonDesc("");
-    setCurrentVocabList([]);
-    setCurrentPhrasesList([]);
-    setCurrentQuizList([]);
-    alert("New lesson added successfully to the curriculum!");
+    setTitle(''); setDescription(''); setObjective(''); setIcon('📘'); setVocabulary([]); setPhrases([]); setQuestions([]); setFormMessage('Lesson saved to ' + selectedGrade?.name + '.');
   };
 
-  // AI Prompt generator
-  const handleAiSend = () => {
-    if (!aiPrompt.trim()) return;
-    const prompt = aiPrompt.trim().toLowerCase();
-    
-    const newChat = [...chatHistory, { sender: 'user', text: aiPrompt }];
-    setChatHistory(newChat);
-    setAiPrompt("");
-
-    setTimeout(() => {
-      // Look up in our simulated AI catalog
-      let foundKey = null;
-      if (prompt.includes("animal") || prompt.includes("tier")) foundKey = "animals";
-      else if (prompt.includes("shop") || prompt.includes("store") || prompt.includes("kauf")) foundKey = "shopping";
-      else if (prompt.includes("breakfast") || prompt.includes("frühstück") || prompt.includes("food") || prompt.includes("essen")) foundKey = "breakfast";
-      else if (prompt.includes("music") || prompt.includes("lied") || prompt.includes("musik")) foundKey = "music";
-
-      if (foundKey && AI_CATALOG[foundKey]) {
-        const lessonData = AI_CATALOG[foundKey];
-        setGeneratedLesson(lessonData);
-        setChatHistory([...newChat, {
-          sender: 'ai',
-          text: `Awesome! I have parsed your request and generated a complete curriculum lesson: **"${lessonData.title}"**. It contains ${lessonData.vocabulary.length} custom vocabulary cards, ${lessonData.phrases.length} classroom phrases, and ${lessonData.quiz.length} quiz questions. You can preview and import this directly below!`
-        }]);
-      } else {
-        // Dynamic Fallback generator
-        const capitalizedTopic = aiPrompt.charAt(0).toUpperCase() + aiPrompt.slice(1);
-        const dynamicLesson = {
-          title: `${capitalizedTopic} (Der ${capitalizedTopic})`,
-          icon: "💡",
-          description: `AI Generated lesson focusing on ${capitalizedTopic} concepts.`,
-          vocabulary: [
-            { german: capitalizedTopic, english: capitalizedTopic.toLowerCase(), gender: "der", example: `Das ist ein ${capitalizedTopic}.`, exampleEnglish: `That is a ${capitalizedTopic.toLowerCase()}.` },
-            { german: "lernen", english: "to learn", gender: "none", example: "Wir lernen gern.", exampleEnglish: "We like to learn." }
-          ],
-          phrases: [
-            { german: `Ich liebe ${capitalizedTopic}.`, english: `I love ${capitalizedTopic.toLowerCase()}.` }
-          ],
-          quiz: [
-            {
-              id: `ai-dyn-q1-${Date.now()}`,
-              type: "multiple-choice",
-              question: `What is the meaning of "${capitalizedTopic}"?`,
-              options: [capitalizedTopic.toLowerCase(), "Water", "School", "Teacher"],
-              correctAnswer: capitalizedTopic.toLowerCase(),
-              hint: "Matches the title topic."
-            }
-          ]
-        };
-
-        setGeneratedLesson(dynamicLesson);
-        setChatHistory([...newChat, {
-          sender: 'ai',
-          text: `I've generated a customized lesson for **"${capitalizedTopic}"**. I added specific core vocabulary words, grammar matches, and diagnostic tests. Review the preview and click "Import Lesson" to add it to your classroom board!`
-        }]);
-      }
-    }, 800);
-  };
-
-  const handleImportAiLesson = () => {
-    if (!generatedLesson) return;
-    
-    const formattedLesson = {
-      id: `ai-l-${Date.now()}`,
-      title: generatedLesson.title,
-      icon: generatedLesson.icon || "📚",
-      description: generatedLesson.description,
-      xp: 50,
-      vocabulary: generatedLesson.vocabulary,
-      phrases: generatedLesson.phrases,
-      quiz: generatedLesson.quiz
-    };
-
-    onAddLesson(selectedGradeId, formattedLesson);
-    setGeneratedLesson(null);
-    alert(`Imported "${formattedLesson.title}" into ${selectedGradeId === 'grade-4' ? '4th' : selectedGradeId === 'grade-5' ? '5th' : selectedGradeId === 'grade-6' ? '6th' : '7th'} Grade curriculum!`);
+  const addStarter = () => {
+    if (!starterPreview) return;
+    const lesson = makeStarterCopy(starterPreview);
+    const issues = validateLessonForPublishing(lesson);
+    if (issues.length) return setFormMessage(issues[0]);
+    onAddLesson(selectedGradeId, lesson);
+    setFormMessage('“' + starterPreview.title + '” was added to ' + selectedGrade?.name + '. Review it in your lesson list.');
+    setStarterPreview(null);
   };
 
   return (
-    <div className="admin-container">
-      <div className="admin-header">
-        <div>
-          <h2 className="font-playful">MES Admin Dashboard</h2>
-          <p style={{ color: 'var(--text-muted)' }}>Manage German curriculum lessons for Interactive Flat Panels</p>
-        </div>
-        <div className="form-group" style={{ margin: 0, flexDirection: 'row', alignItems: 'center', gap: '0.5rem' }}>
-          <label style={{ margin: 0 }}>Target Class:</label>
-          <select 
-            className="select-field" 
-            value={selectedGradeId} 
-            onChange={(e) => setSelectedGradeId(e.target.value)}
-            style={{ padding: '0.5rem 1rem', minHeight: '40px' }}
-          >
-            <option value="grade-4">4th Grade</option>
-            <option value="grade-5">5th Grade</option>
-            <option value="grade-6">6th Grade</option>
-            <option value="grade-7">7th Grade</option>
-          </select>
-        </div>
-      </div>
+    <div className="teacher-page">
+      <div className="teacher-topbar"><button className="text-back" onClick={onBack}><span aria-hidden="true">←</span> Student view</button><span className="teacher-mode-pill"><span aria-hidden="true">●</span> TEACHER SPACE</span></div>
+      <header className="teacher-heading">
+        <div><span className="section-kicker">MES GERMAN CLUB</span><h1>Build a small, lovely lesson.</h1><p>Keep lessons short, clear and easy to pick up again.</p></div>
+        <label className="grade-select-label">CLASS<select className="text-field grade-select" value={selectedGradeId} onChange={(event) => setSelectedGradeId(event.target.value)}>{gradeOptions.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}</select></label>
+      </header>
 
-      <div className="admin-layout">
-        {/* Main Side: Form & Lessons list */}
-        <div className="admin-main-panel">
-          
-          {/* Lessons List Manager */}
-          <div className="admin-card">
-            <h3 className="font-playful">
-              📚 Current Curriculum for {curriculum[selectedGradeId]?.name}
-            </h3>
-            <div className="lessons-grid">
-              {curriculum[selectedGradeId]?.lessons.map(lesson => (
-                <div key={lesson.id} className="lesson-manage-card">
-                  <div className="manage-card-meta">
-                    <span className="manage-card-icon">{lesson.icon}</span>
-                    <div className="manage-card-text">
-                      <h4>{lesson.title}</h4>
-                      <p>{lesson.vocabulary.length} Words | {lesson.quiz.length} Questions</p>
-                    </div>
-                  </div>
-                  <div className="manage-card-actions">
-                    <button 
-                      className="btn-small btn-delete"
-                      onClick={() => {
-                        if (confirm(`Are you sure you want to delete "${lesson.title}"?`)) {
-                          onDeleteLesson(selectedGradeId, lesson.id);
-                        }
-                      }}
-                    >
-                      🗑 Delete
-                    </button>
-                  </div>
-                </div>
+      <div className="teacher-principles"><span>✦ 6–8 new words</span><span>✦ One “I can…” goal</span><span>✦ Nouns include article + plural</span><span>✦ Progress stays on this device</span></div>
+      {formMessage && <div className="teacher-message" role="status"><span aria-hidden="true">✓</span>{formMessage}<button aria-label="Dismiss message" onClick={() => setFormMessage('')}>×</button></div>}
+
+      <div className="teacher-grid">
+        <section className="teacher-column">
+          <div className="teacher-card lesson-manager-card">
+            <div className="card-heading"><div><span className="section-kicker">THIS CLASS</span><h2>Lessons on the path</h2></div><span className="count-badge">{selectedGrade?.lessons?.length || 0}</span></div>
+            <div className="managed-lessons">
+              {(selectedGrade?.lessons || []).map((lesson, index) => (
+                <article key={lesson.id} className="managed-lesson-row"><div className="managed-lesson-icon">{lesson.icon || '📘'}</div><div className="managed-lesson-copy"><span>LESSON {String(index + 1).padStart(2, '0')}</span><h3>{lesson.title}</h3><small>{lesson.vocabulary?.length || 0} words · {lesson.quiz?.length || 0} authored questions</small></div><button className="delete-lesson" aria-label={'Delete ' + lesson.title} title="Remove lesson" onClick={() => { if (window.confirm('Remove “' + lesson.title + '” from this class?')) onDeleteLesson(selectedGradeId, lesson.id); }}>Remove</button></article>
               ))}
-              {curriculum[selectedGradeId]?.lessons.length === 0 && (
-                <p style={{ color: 'var(--text-muted)', gridColumn: '1 / -1', textAlign: 'center', padding: '2rem 0' }}>
-                  No lessons in this grade. Add one below or use the AI Generator!
-                </p>
-              )}
+              {!selectedGrade?.lessons?.length && <div className="empty-list"><span aria-hidden="true">📚</span><p>No lessons yet. Start with a lesson starter or build one below.</p></div>}
             </div>
           </div>
 
-          {/* Form to Add New Lesson */}
-          <div className="admin-card">
-            <h3 className="font-playful">✏ Create Custom Lesson manually</h3>
-            <form onSubmit={handleSaveLesson}>
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Lesson Title (English & German description)</label>
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="e.g. Am Strand - At the beach"
-                    value={lessonTitle}
-                    onChange={(e) => setLessonTitle(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="form-row">
-                  <div className="form-group">
-                    <label>Icon Emoji</label>
-                    <input 
-                      type="text" 
-                      className="input-field" 
-                      placeholder="🏖"
-                      value={lessonIcon}
-                      onChange={(e) => setLessonIcon(e.target.value)}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label>Description / Subtitle</label>
-                    <input 
-                      type="text" 
-                      className="input-field" 
-                      placeholder="Talk about beach items."
-                      value={lessonDesc}
-                      onChange={(e) => setLessonDesc(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Sub-Builder for Vocabulary */}
-              <div style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '1rem', borderRadius: '12px', marginBottom: '1.5rem', background: 'rgba(0,0,0,0.1)' }}>
-                <h4 style={{ marginBottom: '1rem', color: '#fff', fontSize: '1.05rem' }}>Vocabulary Card List ({currentVocabList.length} added)</h4>
-                
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1fr', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="German word (e.g. Ball)" 
-                    value={vocabGerman}
-                    onChange={(e) => setVocabGerman(e.target.value)}
-                  />
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="English meaning (e.g. ball)" 
-                    value={vocabEnglish}
-                    onChange={(e) => setVocabEnglish(e.target.value)}
-                  />
-                  <select 
-                    className="select-field"
-                    value={vocabGender}
-                    onChange={(e) => setVocabGender(e.target.value)}
-                  >
-                    <option value="none">No Gender (verb/adj)</option>
-                    <option value="der">der (Masc)</option>
-                    <option value="die">die (Fem)</option>
-                    <option value="das">das (Neut)</option>
-                  </select>
-                </div>
-                
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="Example Sentence (e.g. Der Ball ist rot.)" 
-                    value={vocabExample}
-                    onChange={(e) => setVocabExample(e.target.value)}
-                  />
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="Example English (e.g. The ball is red.)" 
-                    value={vocabExampleEn}
-                    onChange={(e) => setVocabExampleEn(e.target.value)}
-                  />
-                </div>
-
-                <button 
-                  type="button" 
-                  className="action-btn" 
-                  style={{ padding: '0.4rem 1rem', fontSize: '0.9rem', minHeight: '35px', background: '#fff', color: '#0f172a' }}
-                  onClick={handleAddVocab}
-                >
-                  ➕ Add Word to Lesson
-                </button>
-
-                {currentVocabList.length > 0 && (
-                  <div style={{ marginTop: '1rem', display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                    {currentVocabList.map((v, i) => (
-                      <span key={i} style={{ padding: '0.25rem 0.5rem', background: 'rgba(255,255,255,0.08)', borderRadius: '6px', fontSize: '0.85rem' }}>
-                        {v.gender !== 'none' ? `${v.gender} ` : ''}{v.german} ({v.english})
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Sub-Builder for Phrases */}
-              <div style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '1rem', borderRadius: '12px', marginBottom: '1.5rem', background: 'rgba(0,0,0,0.1)' }}>
-                <h4 style={{ marginBottom: '1rem', color: '#fff', fontSize: '1.05rem' }}>Common Phrases ({currentPhrasesList.length} added)</h4>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="German Phrase" 
-                    value={phraseGerman}
-                    onChange={(e) => setPhraseGerman(e.target.value)}
-                  />
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="English translation" 
-                    value={phraseEnglish}
-                    onChange={(e) => setPhraseEnglish(e.target.value)}
-                  />
-                </div>
-                <button 
-                  type="button" 
-                  className="action-btn" 
-                  style={{ padding: '0.4rem 1rem', fontSize: '0.9rem', minHeight: '35px', background: '#fff', color: '#0f172a' }}
-                  onClick={handleAddPhrase}
-                >
-                  ➕ Add Phrase to Lesson
-                </button>
-
-                {currentPhrasesList.length > 0 && (
-                  <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    {currentPhrasesList.map((p, i) => (
-                      <span key={i} style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                        💬 {p.german} = {p.english}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Sub-Builder for Quizzes */}
-              <div style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '1rem', borderRadius: '12px', marginBottom: '1.5rem', background: 'rgba(0,0,0,0.1)' }}>
-                <h4 style={{ marginBottom: '1rem', color: '#fff', fontSize: '1.05rem' }}>Quiz Questions ({currentQuizList.length} added)</h4>
-                
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="Question prompt (e.g. Translate 'Ball')" 
-                    value={quizQuestion}
-                    onChange={(e) => setQuizQuestion(e.target.value)}
-                  />
-                  <select 
-                    className="select-field"
-                    value={quizType}
-                    onChange={(e) => setQuizType(e.target.value)}
-                  >
-                    <option value="multiple-choice">Multiple Choice</option>
-                    <option value="fill-in-the-blank">Fill in the Blank</option>
-                    <option value="sentence-builder">Sentence Builder</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="Options (comma separated, e.g. ball, book, cat, bird)" 
-                    value={quizOptionsStr}
-                    disabled={quizType === 'sentence-builder'}
-                    onChange={(e) => setQuizOptionsStr(e.target.value)}
-                  />
-                  <input 
-                    type="text" 
-                    className="input-field" 
-                    placeholder="Correct Answer" 
-                    value={quizCorrectAnswer}
-                    onChange={(e) => setQuizCorrectAnswer(e.target.value)}
-                  />
-                </div>
-
-                <input 
-                  type="text" 
-                  className="input-field" 
-                  placeholder="Hint (optional)" 
-                  value={quizHint}
-                  onChange={(e) => setQuizHint(e.target.value)}
-                  style={{ width: '100%', marginBottom: '0.75rem' }}
-                />
-
-                <button 
-                  type="button" 
-                  className="action-btn" 
-                  style={{ padding: '0.4rem 1rem', fontSize: '0.9rem', minHeight: '35px', background: '#fff', color: '#0f172a' }}
-                  onClick={handleAddQuiz}
-                >
-                  ➕ Add Question
-                </button>
-
-                {currentQuizList.length > 0 && (
-                  <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    {currentQuizList.map((q, i) => (
-                      <span key={i} style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                        ❓ Q{i+1}: {q.question} (Correct: {q.correctAnswer})
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <button 
-                type="submit" 
-                className="action-btn" 
-                style={{ width: '100%', background: 'var(--xp-color)' }}
-              >
-                💾 Save Custom Lesson into Curriculum
-              </button>
-            </form>
-          </div>
-        </div>
-
-        {/* Sidebar: AI assistant generator */}
-        <div className="admin-sidebar">
-          <div className="admin-card ai-assistant-box">
-            <h3 className="font-playful" style={{ color: '#c084fc', borderBottomColor: 'rgba(167, 139, 250, 0.2)' }}>
-              🤖 AI Lesson Assistant
-            </h3>
-            
-            <div className="ai-chat-history">
-              {chatHistory.map((chat, idx) => (
-                <div key={idx} className={`chat-bubble ${chat.sender}`}>
-                  {chat.text}
-                </div>
-              ))}
+          <form className="teacher-card lesson-builder" onSubmit={saveLesson}>
+            <div className="card-heading"><div><span className="section-kicker">LESSON EDITOR</span><h2>Create a lesson</h2></div><span className="editor-icon" aria-hidden="true">✎</span></div>
+            <p className="card-intro">A good lesson fits into one short classroom session.</p>
+            <div className="form-grid two-columns">
+              <label className="field-group"><span>Lesson title</span><input className="text-field" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Die Farben — Colours" required /></label>
+              <label className="field-group field-icon"><span>Icon</span><input className="text-field" value={icon} onChange={(event) => setIcon(event.target.value)} maxLength={4} aria-label="Lesson icon emoji" /></label>
+              <label className="field-group full-width"><span>Short description</span><input className="text-field" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What will children practise?" /></label>
+              <label className="field-group full-width"><span>Learning goal</span><input className="text-field" value={objective} onChange={(event) => setObjective(event.target.value)} placeholder="I can name six animals in German." required /></label>
             </div>
 
-            <div className="ai-chat-input-bar">
-              <input 
-                type="text" 
-                placeholder="Type 'animals', 'shopping', 'breakfast'..." 
-                value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleAiSend()}
-              />
-              <button onClick={handleAiSend}>Generate</button>
-            </div>
-          </div>
-
-          {/* AI Generator Preview Box */}
-          {generatedLesson && (
-            <div className="ai-preview-box">
-              <div className="ai-preview-title font-playful">{generatedLesson.title}</div>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.75rem' }}>
-                {generatedLesson.description}
-              </p>
-              
-              <div style={{ fontSize: '0.85rem', marginBottom: '1rem' }}>
-                <strong>Vocabularies:</strong> {generatedLesson.vocabulary.map(v => v.german).join(', ')}
+            <div className="builder-section">
+              <div className="builder-section-heading"><div><h3>Vocabulary</h3><p>Add 3–8 new words. Every noun needs an article and plural.</p></div><span className="count-badge">{vocabulary.length}/8</span></div>
+              {vocabulary.length > 0 && <div className="builder-chip-list">{vocabulary.map((word) => <span key={word.id} className={'builder-chip article-' + (word.gender || 'neutral')}>{word.gender !== 'none' ? word.gender + ' ' : ''}{word.german}<button type="button" aria-label={'Remove ' + word.german} onClick={() => setVocabulary((items) => items.filter((item) => item.id !== word.id))}>×</button></span>)}</div>}
+              <div className="form-grid two-columns word-form">
+                <label className="field-group"><span>Word type</span><select className="text-field" value={wordType} onChange={(event) => { setWordType(event.target.value); setArticle(''); setPlural(''); }}><option value="noun">Noun</option><option value="verb">Verb</option><option value="adjective">Adjective</option><option value="phrase">Other word</option></select></label>
+                <label className="field-group"><span>German word</span><input className="text-field" value={german} onChange={(event) => setGerman(event.target.value)} placeholder="Hund" /></label>
+                <label className="field-group"><span>English meaning</span><input className="text-field" value={english} onChange={(event) => setEnglish(event.target.value)} placeholder="dog" /></label>
+                {wordType === 'noun' && <>
+                  <label className="field-group"><span>Article</span><select className="text-field" value={article} onChange={(event) => setArticle(event.target.value)}><option value="">Choose der / die / das</option><option value="der">der · masculine</option><option value="die">die · feminine</option><option value="das">das · neuter</option></select></label>
+                  <label className="field-group"><span>Plural form</span><input className="text-field" value={plural} onChange={(event) => setPlural(event.target.value)} placeholder="Hunde" /></label>
+                </>}
+                <label className="field-group"><span>Example in German <small>(optional)</small></span><input className="text-field" value={example} onChange={(event) => setExample(event.target.value)} placeholder="Der Hund ist lieb." /></label>
+                <label className="field-group"><span>Example in English <small>(optional)</small></span><input className="text-field" value={exampleEnglish} onChange={(event) => setExampleEnglish(event.target.value)} placeholder="The dog is kind." /></label>
               </div>
-
-              <button 
-                className="action-btn"
-                style={{ width: '100%', fontSize: '1rem', minHeight: '40px', background: '#8b5cf6', color: '#fff' }}
-                onClick={handleImportAiLesson}
-              >
-                ⚡ Import AI Lesson
-              </button>
+              <button type="button" className="button button-outline add-subitem" onClick={addVocabulary} disabled={!canAddWord}>+ Add word</button>
             </div>
+
+            <div className="builder-section">
+              <div className="builder-section-heading"><div><h3>Useful phrases <span className="optional-label">optional</span></h3><p>Give children one or two phrases they can use.</p></div><span className="count-badge">{phrases.length}</span></div>
+              {phrases.length > 0 && <ul className="phrase-list">{phrases.map((phrase, index) => <li key={phrase.german + index}><span><strong>{phrase.german}</strong><small>{phrase.english}</small></span><button type="button" aria-label="Remove phrase" onClick={() => setPhrases((items) => items.filter((_, itemIndex) => itemIndex !== index))}>×</button></li>)}</ul>}
+              <div className="form-grid two-columns"><label className="field-group"><span>German phrase</span><input className="text-field" value={phraseGerman} onChange={(event) => setPhraseGerman(event.target.value)} placeholder="Wie heißt du?" /></label><label className="field-group"><span>English meaning</span><input className="text-field" value={phraseEnglish} onChange={(event) => setPhraseEnglish(event.target.value)} placeholder="What is your name?" /></label></div>
+              <button type="button" className="button button-outline add-subitem" onClick={addPhrase}>+ Add phrase</button>
+            </div>
+
+            <div className="builder-section">
+              <div className="builder-section-heading"><div><h3>Quiz questions <span className="optional-label">optional</span></h3><p>Extra review questions are built from your vocabulary.</p></div><span className="count-badge">{questions.length}</span></div>
+              {questions.length > 0 && <ol className="question-list">{questions.map((question) => <li key={question.id}><span>{question.question}<small>Answer: {question.correctAnswer}</small></span><button type="button" aria-label="Remove question" onClick={() => setQuestions((items) => items.filter((item) => item.id !== question.id))}>×</button></li>)}</ol>}
+              <div className="form-grid two-columns"><label className="field-group full-width"><span>Question</span><input className="text-field" value={questionText} onChange={(event) => setQuestionText(event.target.value)} placeholder="What does “der Hund” mean?" /></label><label className="field-group"><span>Correct answer</span><input className="text-field" value={questionAnswer} onChange={(event) => setQuestionAnswer(event.target.value)} placeholder="dog" /></label><label className="field-group"><span>Answer choices <small>(optional, comma separated)</small></span><input className="text-field" value={questionOptions} onChange={(event) => setQuestionOptions(event.target.value)} placeholder="dog, cat, bird" /></label><label className="field-group"><span>Links to word</span><select className="text-field" value={questionVocabularyId} onChange={(event) => setQuestionVocabularyId(event.target.value)}><option value="">Choose a vocabulary item</option>{vocabulary.map((word) => <option key={word.id} value={word.id}>{word.gender && word.gender !== 'none' ? word.gender + ' ' : ''}{word.german} — {word.english}</option>)}</select></label><label className="field-group"><span>Helpful hint</span><input className="text-field" value={questionHint} onChange={(event) => setQuestionHint(event.target.value)} placeholder="A dog can bark." /></label></div>
+              <button type="button" className="button button-outline add-subitem" onClick={addQuestion}>+ Add question</button>
+            </div>
+
+            <button type="submit" className="button button-primary save-lesson-button">Save lesson to {selectedGrade?.name || 'class'} <span aria-hidden="true">→</span></button>
+          </form>
+        </section>
+
+        <aside className="teacher-column teacher-aside">
+          <section className="teacher-card starter-library-card">
+            <span className="section-kicker">READY-TO-REVIEW CONTENT</span><h2>Lesson starters</h2><p>Teacher-reviewed A1 examples to help you get started. Check each lesson before adding it to a class.</p>
+            <div className="starter-list">{STARTER_LIBRARY.map((starter) => <article key={starter.id} className="starter-row"><span className="starter-icon" aria-hidden="true">{starter.icon}</span><div><h3>{starter.title}</h3><p>{starter.vocabulary.length} words · {starter.phrases.length} phrases</p></div><button className="button button-outline" onClick={() => setStarterPreview(starter)}>Preview</button></article>)}</div>
+            <div className="no-ai-note"><span aria-hidden="true">✓</span><span>These are local lesson templates. No student text is sent to an AI service.</span></div>
+          </section>
+
+          {starterPreview && (
+            <section className="teacher-card starter-preview-card" aria-live="polite">
+              <div className="starter-preview-header"><span className="starter-icon" aria-hidden="true">{starterPreview.icon}</span><div><span className="section-kicker">REVIEW BEFORE ADDING</span><h2>{starterPreview.title}</h2></div></div>
+              <p>{starterPreview.description}</p><div className="preview-objective"><strong>Learning goal</strong><span>{starterPreview.objective}</span></div>
+              <ul className="preview-word-list">{starterPreview.vocabulary.map((word) => <li key={word.id}><strong>{word.gender} {word.german}</strong><span>{word.plural} · {word.english}</span></li>)}</ul>
+              <p className="preview-reminder">Please check the vocabulary, examples and class level before sharing.</p>
+              <div className="preview-actions"><button className="button button-quiet" onClick={() => setStarterPreview(null)}>Close preview</button><button className="button button-primary" onClick={addStarter}>Add to {selectedGrade?.name || 'class'}</button></div>
+            </section>
           )}
-        </div>
+
+          <section className="teacher-card authoring-guide"><span className="guide-illustration" aria-hidden="true">🌱</span><h2>Keep it kind and simple</h2><ul><li>One clear goal children can say aloud.</li><li>Short, friendly examples with familiar words.</li><li>Show nouns with their article and plural.</li><li>Review new content before it reaches students.</li></ul></section>
+          <p className="teacher-local-note">Teacher tools use this browser’s local lesson library. The grown-up check only helps prevent accidental switching; it is not account security.</p>
+        </aside>
       </div>
     </div>
   );

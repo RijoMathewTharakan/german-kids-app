@@ -1,0 +1,22 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── curriculum/main ──────────────────────────────────────────────────────
+    // Everyone (anonymous) can READ the curriculum so all students see lessons.
+    // Only authenticated users (teacher) can WRITE.
+    // Because this app has no Auth yet, we open writes to any browser session.
+    // TODO: When you add Firebase Auth, replace `true` in `allow write` with
+    //       `request.auth != null` to restrict writes to signed-in teachers.
+    match /curriculum/{docId} {
+      allow read:  if true;
+      allow write: if true;  // Replace with `request.auth != null` after adding Auth
+    }
+
+    // Block every other collection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

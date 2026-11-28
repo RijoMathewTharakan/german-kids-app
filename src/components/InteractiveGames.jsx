@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 // Simple web-audio sound effects generator for games
 const playSynthSound = (type) => {
@@ -27,25 +27,83 @@ const playSynthSound = (type) => {
       osc.start();
       osc.stop(ctx.currentTime + 0.35);
     } else if (type === 'fail') {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(150, ctx.currentTime);
-      osc.frequency.linearRampToValueAtTime(80, ctx.currentTime + 0.25);
-      gain.gain.setValueAtTime(0.2, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+      // A soft neutral note keeps a mismatch from feeling like a punishment.
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(245, ctx.currentTime);
+      osc.frequency.linearRampToValueAtTime(205, ctx.currentTime + 0.16);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.17);
       osc.start();
-      osc.stop(ctx.currentTime + 0.26);
+      osc.stop(ctx.currentTime + 0.18);
     }
   } catch (e) {
     console.error('Audio Context Error', e);
   }
 };
 
+const MAX_SENTENCE_ROUNDS = 3;
+const MIN_WORDS_FOR_SENTENCE_BUILDER = 3;
+
+const shuffleList = (items) => [...items].sort(() => Math.random() - 0.5);
+
+const splitSentenceIntoWords = (sentence) => sentence
+  .trim()
+  .split(/\s+/)
+  .filter(Boolean);
+
+const normalizeSentence = (sentence) => sentence
+  .replace(/[.,#!$%^&*;:{}=\-_`~()?]/g, "")
+  .replace(/\s+/g, " ")
+  .trim()
+  .toLowerCase();
+
+const displayedArticle = (gender) => gender === 'plural' ? 'die' : gender && gender !== 'none' ? gender : null;
+
+const getSentenceChallenges = (lesson) => {
+  const phrases = lesson.phrases || [];
+  const phraseChallenges = phrases
+    .filter((phrase) => phrase.german && phrase.english)
+    .map((phrase) => ({
+      german: phrase.german,
+      english: phrase.english,
+      words: splitSentenceIntoWords(phrase.german)
+    }));
+
+  const buildableChallenges = phraseChallenges.filter(
+    (phrase) => phrase.words.length >= MIN_WORDS_FOR_SENTENCE_BUILDER
+  );
+
+  return buildableChallenges.length > 0 ? buildableChallenges : phraseChallenges;
+};
+
+const createMatchLists = (lesson) => {
+  const list = (lesson.vocabulary || []).slice(0, 5);
+  const german = list.map((word) => ({ id: word.german, text: word.german, gender: word.gender }));
+  const english = list.map((word) => ({ id: word.german, text: word.english }));
+  return { german: shuffleList(german), english: shuffleList(english) };
+};
+
+const createMemoryDeck = (lesson) => {
+  const deck = [];
+  (lesson.vocabulary || []).slice(0, 4).forEach((word) => {
+    deck.push({ id: `${word.german}-de`, matchKey: word.german, text: word.german, gender: word.gender, lang: 'de' });
+    deck.push({ id: `${word.german}-en`, matchKey: word.german, text: word.english, lang: 'en' });
+  });
+  return shuffleList(deck);
+};
+
+const createSentencePool = (lesson) => {
+  const challenge = getSentenceChallenges(lesson)[0];
+  return challenge ? shuffleList(challenge.words) : [];
+};
+
 export default function InteractiveGames({ lesson, activeGrade, onBack, onNextStep }) {
   const [activeGame, setActiveGame] = useState('match'); // 'match', 'sentence', 'memory'
   
   // Game 1 State: Matching
-  const [germanMatchList, setGermanMatchList] = useState([]);
-  const [englishMatchList, setEnglishMatchList] = useState([]);
+  const [matchLists] = useState(() => createMatchLists(lesson));
+  const germanMatchList = matchLists.german;
+  const englishMatchList = matchLists.english;
   const [selectedGerman, setSelectedGerman] = useState(null);
   const [selectedEnglish, setSelectedEnglish] = useState(null);
   const [matchedIds, setMatchedIds] = useState([]); // IDs of matched vocab
@@ -54,40 +112,20 @@ export default function InteractiveGames({ lesson, activeGrade, onBack, onNextSt
   // Game 2 State: Sentence Builder
   const [activeSentenceIdx, setActiveSentenceIdx] = useState(0);
   const [constructedSentence, setConstructedSentence] = useState([]);
-  const [wordPool, setWordPool] = useState([]);
+  const [wordPool, setWordPool] = useState(() => createSentencePool(lesson));
   const [sentenceCheckState, setSentenceCheckState] = useState(null); // 'correct', 'incorrect', null
   const [sentenceComplete, setSentenceComplete] = useState(false);
 
   // Game 3 State: Memory Game
-  const [memoryCards, setMemoryCards] = useState([]);
+  const [memoryCards] = useState(() => createMemoryDeck(lesson));
   const [flippedIndices, setFlippedIndices] = useState([]);
   const [matchedMemoryKeys, setMatchedMemoryKeys] = useState([]);
   const [memoryGameComplete, setMemoryGameComplete] = useState(false);
-
-  // Initialize games
-  useEffect(() => {
-    initMatchGame();
-    initSentenceGame();
-    initMemoryGame();
-  }, [lesson, activeGame]);
+  const sentenceChallenges = getSentenceChallenges(lesson);
+  const activeSentenceChallenge = sentenceChallenges[activeSentenceIdx % sentenceChallenges.length];
+  const sentenceRoundCount = Math.min(sentenceChallenges.length, MAX_SENTENCE_ROUNDS);
 
   // --- 1. WORD MATCH GAME LOGIC ---
-  const initMatchGame = () => {
-    const list = lesson.vocabulary.slice(0, 5); // Take max 5 items
-    
-    // Create lists with vocab ID and text
-    const deList = list.map(v => ({ id: v.german, text: v.german, gender: v.gender }));
-    const enList = list.map(v => ({ id: v.german, text: v.english }));
-    
-    // Shuffle lists
-    setGermanMatchList(deList.sort(() => Math.random() - 0.5));
-    setEnglishMatchList(enList.sort(() => Math.random() - 0.5));
-    setMatchedIds([]);
-    setSelectedGerman(null);
-    setSelectedEnglish(null);
-    setMatchGameComplete(false);
-  };
-
   const handleGermanMatchClick = (item) => {
     if (matchedIds.includes(item.id)) return;
     playSynthSound('click');
@@ -133,32 +171,14 @@ export default function InteractiveGames({ lesson, activeGrade, onBack, onNextSt
   };
 
   // --- 2. SENTENCE BUILDER LOGIC ---
-  const initSentenceGame = () => {
-    const phrases = lesson.phrases || [];
-    if (phrases.length === 0) {
-      setSentenceComplete(true);
-      return;
-    }
-    
-    const activePhrase = phrases[activeSentenceIdx % phrases.length];
-    
-    // Clean string & split into word blocks
-    const correctWords = activePhrase.german
-      .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "")
-      .split(/\s+/);
-      
-    // Create random pool (we can add a couple of extra distractor words if desired)
-    let pool = [...correctWords];
-    if (pool.length < 5) {
-      pool.push("nicht", "sehr", "ist", "und");
-      pool = Array.from(new Set(pool)); // Remove duplicates
-    }
-    
-    // Shuffle pool
-    setWordPool(pool.sort(() => Math.random() - 0.5));
+  const goToSentenceRound = (nextIndex) => {
+    const challenges = getSentenceChallenges(lesson);
+    const nextChallenge = challenges[nextIndex % challenges.length];
+
+    setActiveSentenceIdx(nextIndex);
+    setWordPool(shuffleList(nextChallenge.words));
     setConstructedSentence([]);
     setSentenceCheckState(null);
-    setSentenceComplete(false);
   };
 
   const handleWordBlockClick = (word, fromPool) => {
@@ -183,32 +203,23 @@ export default function InteractiveGames({ lesson, activeGrade, onBack, onNextSt
   };
 
   const checkSentence = () => {
-    const phrases = lesson.phrases || [];
-    const activePhrase = phrases[activeSentenceIdx % phrases.length];
-    
-    const correctSentenceClean = activePhrase.german
-      .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .toLowerCase();
+    if (!activeSentenceChallenge) return;
+
+    const correctSentenceClean = normalizeSentence(activeSentenceChallenge.german);
       
-    const currentSentenceClean = constructedSentence
-      .join(" ")
-      .trim()
-      .toLowerCase();
+    const currentSentenceClean = normalizeSentence(constructedSentence.join(" "));
 
     if (currentSentenceClean === correctSentenceClean) {
       playSynthSound('success');
       setSentenceCheckState('correct');
       
       // Auto advance or show complete
-      if ((activeSentenceIdx + 1) >= Math.min(phrases.length, 3)) {
+      if ((activeSentenceIdx + 1) >= sentenceRoundCount) {
         setSentenceComplete(true);
       } else {
+        const nextIndex = activeSentenceIdx + 1;
         setTimeout(() => {
-          setActiveSentenceIdx(activeSentenceIdx + 1);
-          setConstructedSentence([]);
-          setSentenceCheckState(null);
+          goToSentenceRound(nextIndex);
         }, 1200);
       }
     } else {
@@ -218,35 +229,6 @@ export default function InteractiveGames({ lesson, activeGrade, onBack, onNextSt
   };
 
   // --- 3. MEMORY GAME LOGIC ---
-  const initMemoryGame = () => {
-    const list = lesson.vocabulary.slice(0, 4); // 4 items = 8 cards grid (perfect size for panel)
-    
-    const deck = [];
-    list.forEach(v => {
-      // German Card
-      deck.push({
-        id: `${v.german}-de`,
-        matchKey: v.german,
-        text: v.german,
-        gender: v.gender,
-        lang: 'de'
-      });
-      // English Card
-      deck.push({
-        id: `${v.german}-en`,
-        matchKey: v.german,
-        text: v.english,
-        lang: 'en'
-      });
-    });
-
-    // Shuffle deck
-    setMemoryCards(deck.sort(() => Math.random() - 0.5));
-    setFlippedIndices([]);
-    setMatchedMemoryKeys([]);
-    setMemoryGameComplete(false);
-  };
-
   const handleMemoryCardClick = (idx) => {
     if (flippedIndices.includes(idx) || flippedIndices.length >= 2) return;
     const card = memoryCards[idx];
@@ -338,29 +320,35 @@ export default function InteractiveGames({ lesson, activeGrade, onBack, onNextSt
                 <div className="match-column">
                   <div style={{ textTransform: 'uppercase', fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 700, textAlign: 'center', marginBottom: '0.5rem' }}>Deutsch</div>
                   {germanMatchList.map(item => (
-                    <div
+                    <button
+                      type="button"
                       key={item.id}
                       className={`match-item ${selectedGerman === item.id ? 'selected' : ''} ${matchedIds.includes(item.id) ? 'matched' : ''}`}
+                      aria-pressed={selectedGerman === item.id || matchedIds.includes(item.id)}
                       onClick={() => handleGermanMatchClick(item)}
+                      disabled={matchedIds.includes(item.id)}
                     >
-                      {item.gender && item.gender !== 'none' && (
-                        <span className={`gender-prefix ${item.gender}`} style={{ marginRight: '0.3rem' }}>{item.gender}</span>
+                      {displayedArticle(item.gender) && (
+                        <span className={`gender-prefix ${item.gender === 'plural' ? 'die' : item.gender}`} style={{ marginRight: '0.3rem' }}>{displayedArticle(item.gender)}</span>
                       )}
                       {item.text}
-                    </div>
+                    </button>
                   ))}
                 </div>
 
                 <div className="match-column">
                   <div style={{ textTransform: 'uppercase', fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 700, textAlign: 'center', marginBottom: '0.5rem' }}>English</div>
                   {englishMatchList.map(item => (
-                    <div
+                    <button
+                      type="button"
                       key={item.text}
                       className={`match-item ${selectedEnglish === item.id ? 'selected' : ''} ${matchedIds.includes(item.id) ? 'matched' : ''}`}
+                      aria-pressed={selectedEnglish === item.id || matchedIds.includes(item.id)}
                       onClick={() => handleEnglishMatchClick(item)}
+                      disabled={matchedIds.includes(item.id)}
                     >
                       {item.text}
-                    </div>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -380,12 +368,12 @@ export default function InteractiveGames({ lesson, activeGrade, onBack, onNextSt
         {/* 2. SENTENCE BUILDER VIEW */}
         {activeGame === 'sentence' && (
           <div>
-            {lesson.phrases && lesson.phrases.length > 0 ? (
+            {sentenceChallenges.length > 0 ? (
               <div>
                 {!sentenceComplete ? (
                   <div className="sentence-builder-game">
                     <div className="sentence-target">
-                      Translate: <strong>{lesson.phrases[activeSentenceIdx % lesson.phrases.length].english}</strong>
+                      Translate: <strong>{activeSentenceChallenge.english}</strong>
                     </div>
 
                     <div className="slots-container">
@@ -466,23 +454,27 @@ export default function InteractiveGames({ lesson, activeGrade, onBack, onNextSt
                     const isMatched = matchedMemoryKeys.includes(card.matchKey);
                     
                     return (
-                      <div 
+                      <button
+                        type="button"
                         key={card.id} 
                         className={`memory-card-wrapper ${isFlipped || isMatched ? 'flipped' : ''} ${isMatched ? 'matched' : ''}`}
+                        aria-label={isFlipped || isMatched ? card.text : 'Hidden card'}
+                        aria-pressed={isFlipped || isMatched}
                         onClick={() => handleMemoryCardClick(idx)}
+                        disabled={isMatched || flippedIndices.length >= 2}
                       >
                         <div className="memory-card">
                           <div className="memory-card-face memory-card-front">
                             🇩🇪
                           </div>
                           <div className="memory-card-face memory-card-back">
-                            {card.gender && card.gender !== 'none' && (
-                              <span className={`gender-prefix ${card.gender}`} style={{ display: 'block', fontSize: '0.8rem' }}>{card.gender} </span>
+                            {displayedArticle(card.gender) && (
+                              <span className={`gender-prefix ${card.gender === 'plural' ? 'die' : card.gender}`} style={{ display: 'block', fontSize: '0.8rem' }}>{displayedArticle(card.gender)} </span>
                             )}
                             {card.text}
                           </div>
                         </div>
-                      </div>
+                      </button>
                     );
                   })}
                 </div>

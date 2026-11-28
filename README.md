@@ -1,16 +1,22 @@
-# React + Vite
+# MES German Club
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A browser based German learning app for school children. Students follow a short lesson path, learn vocabulary with optional pronunciation, practise with games and a mixed quiz, then revisit words through a small Leitner review queue.
 
-Currently, two official plugins are available:
+## Run locally
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```sh
+npm install
+npm run dev
+```
 
-## React Compiler
+Create a production build with `npm run build`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Student progress and privacy
 
-## Expanding the ESLint configuration
+Curriculum, XP, completed lessons, practice days and review cards are saved in the current browser's local storage. The app has no student accounts, advertising, analytics SDKs, public leaderboards or student-facing open chat. The teacher code only keeps the teacher view from accidental switching; it is not server-side account security.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Lesson authoring
+
+Teacher tools limit new lessons to 3–8 vocabulary items, require a short learning goal, and require each German noun to include its article and plural. Quiz questions link to vocabulary items. The lesson starters are local examples that teachers can preview before adding.
+
+Project skills live in `.agents/skills/`. Read the matching skill before changing lesson content, exercise checking, review scheduling, gamification, AI features or child data. Never send student text or personal information to an external service.

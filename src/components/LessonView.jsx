@@ -1,175 +1,92 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
+
+const fullGermanWord = (word) => {
+  if (!word || !word.gender || word.gender === 'none') return word?.german || '';
+  const german = String(word.german || '').trim();
+  if (word.gender === 'plural') return 'die ' + german;
+  return new RegExp('^(der|die|das)\\s', 'i').test(german) ? german : word.gender + ' ' + german;
+};
 
 export default function LessonView({ lesson, activeGrade, onBack, onNextStep }) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isFlipped, setIsFlipped] = useState(false); // Can be used for flipping effects
-
-  const vocabList = lesson.vocabulary || [];
-  const activeWord = vocabList[currentIndex];
-
-  useEffect(() => {
-    // Reset index when lesson changes
-    setCurrentIndex(0);
-    setIsFlipped(false);
-  }, [lesson]);
+  const vocabulary = lesson.vocabulary || [];
+  const activeWord = vocabulary[currentIndex];
+  const progressPercent = vocabulary.length ? ((currentIndex + 1) / vocabulary.length) * 100 : 0;
 
   const speakGerman = (text) => {
-    if ('speechSynthesis' in window) {
-      // Cancel any ongoing speech
-      window.speechSynthesis.cancel();
-      
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'de-DE';
-      
-      // Try to find a premium German voice in the browser list
-      const voices = window.speechSynthesis.getVoices();
-      const deVoice = voices.find(v => v.lang.startsWith('de'));
-      if (deVoice) {
-        utterance.voice = deVoice;
-      }
-      
-      // Set reasonable speed for kids learning
-      utterance.rate = 0.85; 
-      window.speechSynthesis.speak(utterance);
-    } else {
-      console.warn('Speech synthesis not supported in this browser.');
-    }
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'de-DE';
+    utterance.rate = 0.82;
+    const germanVoice = window.speechSynthesis.getVoices().find((voice) => voice.lang?.toLowerCase().startsWith('de'));
+    if (germanVoice) utterance.voice = germanVoice;
+    window.speechSynthesis.speak(utterance);
   };
 
-  // Play pronunciation on word load automatically (optional, let's trigger it on first click or when index changes to make it responsive)
-  useEffect(() => {
-    if (activeWord) {
-      // Small timeout to allow voices to load
-      const t = setTimeout(() => {
-        speakGerman(activeWord.german);
-      }, 300);
-      return () => clearTimeout(t);
+  const moveTo = (direction) => {
+    if (direction === 'next' && currentIndex === vocabulary.length - 1) {
+      onNextStep('games');
+      return;
     }
-  }, [currentIndex, activeWord]);
+    setCurrentIndex((index) => Math.min(vocabulary.length - 1, Math.max(0, index + (direction === 'next' ? 1 : -1))));
+  };
 
   if (!activeWord) {
     return (
-      <div className="lesson-container">
-        <h2>No vocabulary items found for this lesson!</h2>
-        <button className="action-btn" onClick={onBack}>Back to Map</button>
-      </div>
+      <section className="empty-state">
+        <span className="empty-illustration" aria-hidden="true">📘</span>
+        <h2>No word cards in this lesson yet</h2>
+        <button className="button button-primary" onClick={onBack}>Back to your path</button>
+      </section>
     );
   }
 
-  const handleNext = () => {
-    if (currentIndex < vocabList.length - 1) {
-      setCurrentIndex(currentIndex + 1);
-    } else {
-      // Proceed to the interactive game phase!
-      onNextStep('games');
-    }
-  };
-
-  const handlePrev = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
-    }
-  };
-
-  const progressPercent = ((currentIndex + 1) / vocabList.length) * 100;
+  const objectives = Array.isArray(lesson.objectives) ? lesson.objectives : [lesson.objective || 'I can use a few new German words.'];
+  const vocabColor = activeWord.gender === 'plural' ? 'die' : activeWord.gender && activeWord.gender !== 'none' ? activeWord.gender : 'neutral';
 
   return (
-    <div className="lesson-container" style={{ '--active-theme-color': activeGrade.theme.primary, '--active-theme-glow': activeGrade.theme.glow }}>
-      <div className="lesson-top-bar">
-        <button className="back-btn" onClick={onBack}>
-          ⬅ Back to Map
-        </button>
-        <div className="progress-track">
-          <div className="progress-fill" style={{ width: `${progressPercent}%` }}></div>
-        </div>
-        <div style={{ fontWeight: 600, color: 'var(--text-muted)' }}>
-          {currentIndex + 1} / {vocabList.length}
-        </div>
+    <section className="study-page" style={{ '--study-accent': activeGrade?.theme?.primary || '#4965c8' }}>
+      <div className="study-topbar">
+        <button className="text-back" onClick={onBack}><span aria-hidden="true">←</span> My learning</button>
+        <div className="study-progress"><span className="study-progress-track"><span style={{ width: progressPercent + '%' }} /></span><span>{currentIndex + 1} of {vocabulary.length}</span></div>
+        <span className="study-step-label">WORD CARDS</span>
       </div>
 
-      <div className="map-header" style={{ marginBottom: '0.5rem' }}>
-        <h2 className="font-playful" style={{ color: activeGrade.theme.primary }}>{lesson.title}</h2>
-        <p>Listen and repeat! Click the card to hear it again.</p>
-      </div>
+      <header className="study-heading">
+        <span className="section-kicker">{lesson.icon || '📘'} {lesson.title.split(' - ')[0]}</span>
+        <h1>Let’s learn these words</h1>
+        <p>Listen when you’re ready, then say the word out loud.</p>
+      </header>
 
-      <div className="flashcard-section">
-        <div className="card-deck">
-          <div 
-            className="vocab-card" 
-            onClick={() => speakGerman(activeWord.german)}
-          >
-            {activeWord.gender && activeWord.gender !== 'none' && (
-              <span className={`gender-badge ${activeWord.gender}`}>
-                {activeWord.gender} (Noun)
-              </span>
-            )}
-            
-            <div className="word-german">
-              {activeWord.gender && activeWord.gender !== 'none' && (
-                <span className={`gender-prefix ${activeWord.gender}`}>{activeWord.gender} </span>
-              )}
-              {activeWord.german}
-            </div>
+      <div className="objective-strip"><span className="objective-check" aria-hidden="true">✓</span><div><strong>Today I can</strong><span>{objectives[0]}</span></div><span className="time-pill">◷ About 5–8 min</span></div>
 
-            <button 
-              className="audio-trigger" 
-              onClick={(e) => {
-                e.stopPropagation(); // Avoid double speech trigger from card click
-                speakGerman(activeWord.german);
-              }}
-              title="Listen pronunciation"
-            >
-              🔊
-            </button>
-
-            <div className="word-english">{activeWord.english}</div>
-
-            {activeWord.example && (
-              <div className="example-box">
-                <div style={{ fontSize: '0.8rem', fontWeight: 700, color: activeGrade.theme.primary, textTransform: 'uppercase', marginBottom: '0.25rem' }}>Example Context:</div>
-                <div className="example-de">{activeWord.example}</div>
-                <div className="example-en">{activeWord.exampleEnglish}</div>
-              </div>
-            )}
-          </div>
+      <article className="flashcard" aria-live="polite">
+        <div className="flashcard-topline"><span className="word-count">WORD {String(currentIndex + 1).padStart(2, '0')}</span><span className={'article-tag article-' + vocabColor}>{activeWord.gender && activeWord.gender !== 'none' ? (activeWord.gender === 'plural' ? 'die · plural' : activeWord.gender + ' · ' + (activeWord.gender === 'der' ? 'masculine' : activeWord.gender === 'die' ? 'feminine' : 'neuter')) : 'GERMAN'}</span></div>
+        <div className="flashcard-word-row">
+          <h2 className={'flashcard-word word-' + vocabColor}>{fullGermanWord(activeWord)}</h2>
+          <button className="audio-button" onClick={() => speakGerman(fullGermanWord(activeWord))} aria-label={'Listen to ' + fullGermanWord(activeWord)} title="Play German pronunciation">🔊</button>
         </div>
-
-        <div className="card-nav">
-          <button 
-            className="nav-arrow" 
-            onClick={handlePrev} 
-            disabled={currentIndex === 0}
-            title="Previous word"
-          >
-            ◀
-          </button>
-          
-          <div className="card-dots">
-            {vocabList.map((_, idx) => (
-              <div 
-                key={idx} 
-                className={`dot ${idx === currentIndex ? 'active' : ''}`}
-              ></div>
-            ))}
-          </div>
-
-          <button 
-            className="nav-arrow" 
-            onClick={handleNext}
-            title={currentIndex === vocabList.length - 1 ? "Start Games" : "Next word"}
-          >
-            {currentIndex === vocabList.length - 1 ? '🎮' : '▶'}
-          </button>
-        </div>
-
-        {currentIndex === vocabList.length - 1 && (
-          <div style={{ textAlign: 'center', marginTop: '1rem' }}>
-            <button className="action-btn" onClick={() => onNextStep('games')}>
-              Play Interactive Games! 🎮
-            </button>
-          </div>
+        <p className="flashcard-translation">{activeWord.english}</p>
+        {activeWord.plural && activeWord.gender && activeWord.gender !== 'none' && (
+          <p className="plural-line"><span>Plural</span><strong>die {activeWord.plural}</strong></p>
         )}
+        {activeWord.example && (
+          <div className="example-sentence"><span>IN A SENTENCE</span><strong>{activeWord.example}</strong>{activeWord.exampleEnglish && <small>{activeWord.exampleEnglish}</small>}</div>
+        )}
+      </article>
+
+      {lesson.phrases?.length > 0 && currentIndex === 0 && (
+        <aside className="phrase-peek"><span className="phrase-peek-icon" aria-hidden="true">💬</span><div><strong>Useful phrase</strong><p>{lesson.phrases[0].german} <span>— {lesson.phrases[0].english}</span></p></div></aside>
+      )}
+
+      <div className="study-navigation">
+        <button className="button button-quiet" onClick={() => moveTo('back')} disabled={currentIndex === 0}>Previous</button>
+        <div className="step-dots" aria-label={'Word ' + (currentIndex + 1) + ' of ' + vocabulary.length}>
+          {vocabulary.map((word, index) => <span key={word.id || word.german + index} className={index === currentIndex ? 'active' : index < currentIndex ? 'visited' : ''} />)}
+        </div>
+        <button className="button button-primary" onClick={() => moveTo('next')}>{currentIndex === vocabulary.length - 1 ? 'Play a game' : 'Next word'} <span aria-hidden="true">→</span></button>
       </div>
-    </div>
+    </section>
   );
 }
