@@ -5,8 +5,9 @@ import { initializeApp } from 'firebase/app';
 import {
   getFirestore,
   doc,
-  getDoc,
+  getDocFromServer,
   setDoc,
+  runTransaction,
   onSnapshot,
   serverTimestamp
 } from 'firebase/firestore';
@@ -46,19 +47,48 @@ export const isFirebaseAvailable = () => !!db;
 const CURRICULUM_DOC_PATH = 'curriculum/main';
 
 /**
- * Fetch the curriculum once from Firestore.
- * Returns null if Firestore is unavailable or the document does not exist.
+ * Fetch the curriculum directly from the Firestore server.
+ * Distinguishes between:
+ *   - { status: 'ok', data }   → document exists and parsed cleanly
+ *   - { status: 'missing' }    → server confirmed document does not exist
+ *   - { status: 'error' }      → network/offline/parse error (NEVER overwrite!)
  */
 export async function fetchCurriculum() {
-  if (!db) return null;
+  if (!db) return { status: 'error' };
   try {
-    const snap = await getDoc(doc(db, CURRICULUM_DOC_PATH));
-    if (!snap.exists()) return null;
+    const snap = await getDocFromServer(doc(db, CURRICULUM_DOC_PATH));
+    if (!snap.exists()) return { status: 'missing' };
     const { data } = snap.data();
-    return typeof data === 'string' ? JSON.parse(data) : data;
+    const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+    if (!parsed || typeof parsed !== 'object') return { status: 'error' };
+    return { status: 'ok', data: parsed };
   } catch (error) {
     console.warn('[Firebase] fetchCurriculum error:', error.message);
-    return null;
+    return { status: 'error' };
+  }
+}
+
+/**
+ * Atomically seed the curriculum ONLY if the server confirms curriculum/main
+ * does not exist yet. Uses a transaction so offline clients or concurrent loads
+ * can never overwrite existing teacher lessons.
+ */
+export async function seedCurriculumIfMissing(initialCurriculum) {
+  if (!db) return false;
+  try {
+    const ref = doc(db, CURRICULUM_DOC_PATH);
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (snap.exists()) return false;
+      tx.set(ref, {
+        data: JSON.stringify(initialCurriculum),
+        updatedAt: serverTimestamp(),
+      });
+      return true;
+    });
+  } catch (error) {
+    console.warn('[Firebase] seedCurriculumIfMissing error:', error.message);
+    return false;
   }
 }
 

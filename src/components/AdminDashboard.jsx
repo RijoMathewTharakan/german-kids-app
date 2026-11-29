@@ -191,7 +191,7 @@ export default function AdminDashboard({ curriculum, onAddLesson, onDeleteLesson
         <label className="grade-select-label">CLASS<select className="text-field grade-select" value={selectedGradeId} onChange={(event) => setSelectedGradeId(event.target.value)}>{gradeOptions.map((grade) => <option key={grade.id} value={grade.id}>{grade.name}</option>)}</select></label>
       </header>
 
-      <div className="teacher-principles"><span>✦ 6–8 new words</span><span>✦ One “I can…” goal</span><span>✦ Nouns include article + plural</span><span>✦ Progress stays on this device</span></div>
+      <div className="teacher-principles"><span>✦ 6–8 new words</span><span>✦ One “I can…” goal</span><span>✦ Nouns include article + plural</span><span>✦ Lessons sync to all users ☁</span></div>
       {formMessage && <div className="teacher-message" role="status"><span aria-hidden="true">✓</span>{formMessage}<button aria-label="Dismiss message" onClick={() => setFormMessage('')}>×</button></div>}
 
       <div className="teacher-grid">

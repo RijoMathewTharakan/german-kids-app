@@ -7,7 +7,7 @@ import QuizView from './components/QuizView';
 import ReviewView from './components/ReviewView';
 import AdminDashboard from './components/AdminDashboard';
 import { createNewReviewCard, getDueReviewCards, localDateKey, scheduleReviewResult } from './learning/leitner';
-import { isFirebaseAvailable, subscribeToCurriculum, saveCurriculum, fetchCurriculum } from './services/firebase';
+import { isFirebaseAvailable, subscribeToCurriculum, saveCurriculum, fetchCurriculum, seedCurriculumIfMissing } from './services/firebase';
 
 const CURRICULUM_SEED_VERSION_KEY = 'mes_german_curriculum_seed_version';
 const CURRICULUM_SEED_VERSION = 2;
@@ -67,16 +67,18 @@ export default function App() {
       return;
     }
 
-    // Eagerly fetch to minimise the blank-slate flash
-    fetchCurriculum().then((cloud) => {
-      if (cloud) {
-        setCurriculum(cloud);
+    // Eagerly fetch directly from server to avoid offline/cache false negatives
+    fetchCurriculum().then((result) => {
+      if (result.status === 'ok') {
+        setCurriculum(result.data);
+        setCurriculumStatus('cloud');
+      } else if (result.status === 'missing') {
+        // Server confirmed curriculum/main does not exist yet → seed atomically via transaction
+        seedCurriculumIfMissing(initialCurriculum).catch(() => {});
         setCurriculumStatus('cloud');
       } else {
-        // Firestore document doesn't exist yet → seed it with the default curriculum
-        // so the first teacher who opens the admin panel sees something useful.
-        saveCurriculum(initialCurriculum).catch(() => {});
-        setCurriculumStatus('cloud');
+        // Network/offline error: keep local state for display, NEVER overwrite Firestore!
+        setCurriculumStatus('local');
       }
     });
 
